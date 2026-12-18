@@ -17,6 +17,10 @@ Open [Thoughts.dmg](https://github.com/Neel-Sh/Thoughts/releases/latest/download
 
 Thoughts is signed with Developer ID and notarized by Apple. [Release notes](https://github.com/Neel-Sh/Thoughts/releases)
 
+Starting with version 1.1, Thoughts checks for updates automatically and asks before installing.
+Choose **Thoughts → Check for Updates…** to check now, or turn off automatic checks in Settings.
+If you have 1.0, install the latest DMG once to get the updater.
+
 ## Repository layout
 
 | Path | What |
@@ -80,6 +84,24 @@ Release builds use App Attest on iOS and DeviceCheck on macOS, both set up on th
 The Mac app is signed with Developer ID, uses the hardened runtime and app sandbox, and is notarized
 before distribution. Keep certificates, provisioning profiles and App Store Connect API keys (`*.p8`)
 out of the repo — they are git-ignored.
+
+Install Xcode, create-dmg, Python 3 with Pillow, and the GitHub CLI. Store notarization credentials
+under the Keychain profile `thoughts-notary` or set `NOTARY_PROFILE` to your existing profile.
+Set `SPARKLE_BIN` to the absolute path of the Sparkle 2.11 tool directory (defaults to
+`build/sparkle/bin`). The Keychain account `com.neelsharma.Thoughts` must contain the original
+Sparkle signing key matching `SUPublicEDKey`. Keep a secure backup outside the repository.
+
+Increase both the ThoughtsMac marketing version and integer build number, commit and push to
+`main`, then run the following from a clean checkout with your release notes outside the build folder.
+
+```bash
+scripts/release-mac.sh --publish "$HOME/Downloads/Thoughts-notes.md"
+```
+
+The script notarizes and staples the app and DMG, signs the DMG and Sparkle feed, and publishes
+`Thoughts.dmg`, its SHA-256 checksum, and `appcast.xml` together. Sparkle reads the latest release's
+feed and downloads the version-specific DMG. Keep all three assets on each new stable release.
+A source push alone does not distribute an update. Omit `--publish` and the notes path to build locally.
 
 ## Security
 

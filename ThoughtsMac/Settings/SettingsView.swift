@@ -1,7 +1,10 @@
+import Sparkle
 import SwiftData
 import SwiftUI
 
 struct SettingsView: View {
+    let updater: SPUUpdater
+
     var body: some View {
         Form {
             NameSection()
@@ -9,6 +12,10 @@ struct SettingsView: View {
             AccessCodeSection()
             CloudAnswersSection()
             VoiceSection()
+            Toggle("Automatically check for updates", isOn: Binding(
+                get: { updater.automaticallyChecksForUpdates },
+                set: { updater.automaticallyChecksForUpdates = $0 }
+            ))
             SetupAgainSection()
 
             #if DEBUG

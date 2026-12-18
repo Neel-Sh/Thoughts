@@ -1,3 +1,4 @@
+import Sparkle
 import SwiftData
 import SwiftUI
 
@@ -6,6 +7,7 @@ struct ThoughtsApp: App {
     static let menuBarKey = "showsMenuBarIcon"
     static let mainWindow = "main"
 
+    private let updates = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
     private let container: ModelContainer
     @State private var router: Router
     @State private var capture: CaptureCenter
@@ -50,7 +52,12 @@ struct ThoughtsApp: App {
         }
         .modelContainer(container)
         .defaultSize(width: 1120, height: 760)
-        .commands { AppCommands(router: router, capture: capture, quickThought: quickThought, talk: talk) }
+        .commands {
+            CommandGroup(after: .appInfo) {
+                CheckForUpdates(updater: updates.updater)
+            }
+            AppCommands(router: router, capture: capture, quickThought: quickThought, talk: talk)
+        }
 
         // Any note can be pulled out into a window of its own.
         WindowGroup("Note", for: UUID.self) { $id in
@@ -60,7 +67,7 @@ struct ThoughtsApp: App {
         .defaultSize(width: 620, height: 720)
 
         Settings {
-            SettingsView().modifier(Shared(app: self))
+            SettingsView(updater: updates.updater).modifier(Shared(app: self))
         }
         .modelContainer(container)
 
@@ -104,5 +111,16 @@ private struct MenuBarItems: View {
     private func open() {
         openWindow(id: ThoughtsApp.mainWindow)
         NSApp.activate()
+    }
+}
+
+private struct CheckForUpdates: View {
+    let updater: SPUUpdater
+    @State private var canCheck = false
+
+    var body: some View {
+        Button("Check for Updates…") { updater.checkForUpdates() }
+            .disabled(!canCheck)
+            .onReceive(updater.publisher(for: \.canCheckForUpdates)) { canCheck = $0 }
     }
 }
