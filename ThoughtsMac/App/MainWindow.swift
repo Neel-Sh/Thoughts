@@ -6,6 +6,7 @@ struct MainWindow: View {
     @Environment(CaptureCenter.self) private var capture
     @Environment(Router.self) private var router
     @Environment(AssistantSettings.self) private var settings
+    @Environment(TalkCenter.self) private var talk
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @State private var columns = NavigationSplitViewVisibility.automatic
@@ -24,14 +25,17 @@ struct MainWindow: View {
                 NavigationStack(path: $router.timelinePath) { TimelineScreen().opensNotes() }
             case .ask:
                 NavigationStack(path: $router.askPath) { AskScreen().opensNotes() }
+            case .talk:
+                NavigationStack { TalkScreen() }
             }
         }
         .toolbar {
             // Beside the sidebar on every screen, so it's always in the same place.
-            ToolbarItem(placement: .navigation) { CaptureButton() }
+            ToolbarItemGroup(placement: .navigation) { CaptureButtons() }
         }
         .frame(minWidth: 820, minHeight: 540)
         .modifier(CapturePresenter(capture: capture))
+        .modifier(TalkPresenter(talk: talk))
         .confirmationDialog(
             "Delete this note?", isPresented: Binding { router.noteToDelete != nil } set: { if !$0 { router.noteToDelete = nil } },
             titleVisibility: .visible
@@ -45,7 +49,15 @@ struct MainWindow: View {
         .onChange(of: router.isFocusMode) { _, isOn in
             withAnimation(.snappy(duration: 0.3)) { columns = isOn ? .detailOnly : .automatic }
         }
-        .task { await finishPendingNotes() }
+        .task {
+            // Ask reopens the conversation you were last in.
+            if router.chatID == nil {
+                var newest = FetchDescriptor<Chat>(sortBy: [SortDescriptor(\.updatedAt, order: .reverse)])
+                newest.fetchLimit = 1
+                router.chatID = (try? context.fetch(newest))?.first?.id
+            }
+            await finishPendingNotes()
+        }
         .task(id: scenePhase) { if scenePhase == .active { await settings.refresh() } }
     }
 
@@ -65,36 +77,19 @@ private extension View {
     }
 }
 
-private struct Sidebar: View {
-    @Environment(Router.self) private var router
-
-    private var selection: Binding<Router.Destination?> {
-        Binding { router.destination } set: { if let destination = $0 { router.show(destination) } }
-    }
-
-    var body: some View {
-        List(selection: selection) {
-            ForEach(Router.Destination.allCases) { destination in
-                Label(destination.title, systemImage: destination.symbol).tag(destination)
-            }
-        }
-        .listStyle(.sidebar)
-    }
-}
-
-/// One button for a new thought. Holding it down offers the other ways in.
-private struct CaptureButton: View {
+/// Every way to start a thought, one click each, in the same order as the File menu.
+private struct CaptureButtons: View {
     @Environment(CaptureCenter.self) private var capture
+    @Environment(TalkCenter.self) private var talk
 
     var body: some View {
-        Menu {
-            Button("New Thought", systemImage: "square.and.pencil", action: capture.write)
-            CaptureMenuItems()
-        } label: {
-            Label("New thought", systemImage: "square.and.pencil")
-        } primaryAction: {
-            capture.write()
-        }
-        .help("New thought  ⌘N")
+        Button("New Thought", systemImage: "square.and.pencil", action: capture.write)
+            .help("New thought  ⌘N")
+        Button("Dictate a Thought", systemImage: "mic", action: capture.dictate)
+            .help("Dictate a thought  ⇧⌘D")
+        Button("Talk with Your Notes", systemImage: "waveform", action: talk.open)
+            .help("Talk with your notes  ⌥⌘T")
+        Button("Add Files or a Folder", systemImage: "folder.badge.plus") { capture.isPickingFiles = true }
+            .help("Add files or a whole folder of pages  ⇧⌘O")
     }
 }

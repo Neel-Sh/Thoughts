@@ -33,7 +33,18 @@ final class VoiceSession {
         }
     }
 
+    /// One thing somebody said, for screens that show the conversation.
+    struct Line: Identifiable, Equatable {
+        let id = UUID()
+        var isFromUser: Bool
+        var text: String
+        var date = Date.now
+    }
+
     var phase: Phase { live?.phase ?? ownPhase }
+    /// What has been said so far, oldest first.
+    var lines: [Line] { live?.lines ?? ownLines }
+    private var ownLines: [Line] = []
     private(set) var live: LiveTalk?
     private(set) var savedNote: Note?
     /// Notes opened over voice mode, by a tap or by asking for them.
@@ -173,6 +184,7 @@ final class VoiceSession {
                 question, history: turns, notes: notes, provider: settings.provider, isSpoken: true
             ) { _ in }
             turns += [AssistantTurn(isFromUser: true, text: question), AssistantTurn(isFromUser: false, text: answer.text)]
+            ownLines += [Line(isFromUser: true, text: question), Line(isFromUser: false, text: answer.text)]
             context.insert(ChatMessage(isFromUser: true, text: question))
             context.insert(ChatMessage(isFromUser: false, text: answer.text, noteIDs: answer.noteIDs, providerName: settings.activeName))
             try? context.save()

@@ -36,6 +36,8 @@ struct OnboardingGate: View {
             #endif
             // Notes saved partway through setup don't count: pick up where it stopped.
             startedWithNotes = hasNotes && UserDefaults.standard.integer(forKey: Self.stepKey) == 0
+            // Remembered for good, so setup never comes back on its own, even if every note is later deleted.
+            if hasFinished == nil, startedWithNotes == true { hasFinished = true }
         }
     }
 }

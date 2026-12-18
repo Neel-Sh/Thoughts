@@ -5,6 +5,7 @@ import {defineSecret} from "firebase-functions/params";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {setGlobalOptions} from "firebase-functions/v2/options";
 import OpenAI from "openai";
+import {codeIn, hasAccess, requireAccess} from "./access";
 import {errorCode, publicError, streamReply} from "./openai";
 import {makePrompt} from "./prompts";
 import {parseRequest} from "./request";
@@ -15,23 +16,30 @@ initializeApp();
 setGlobalOptions({region: "us-central1", maxInstances: 5});
 
 const openAIAPIKey = defineSecret("OPENAI_API_KEY");
+/** The master access code. See `access.ts`. */
+const accessCode = defineSecret("ACCESS_CODE");
 
 async function loadSettings(): Promise<AISettings> {
   const snapshot = await getFirestore().doc("settings/ai").get();
   return parseSettings(snapshot.data());
 }
 
-/** What the app needs to know: who answers and who speaks. Models, limits and keys stay here. */
-export const aiSettings = onCall({enforceAppCheck: true}, async () => {
+/**
+ * What the app needs to know: who answers and who speaks. Models, limits and keys stay here.
+ * Without a working access code the answer is always "this device".
+ */
+export const aiSettings = onCall({enforceAppCheck: true, secrets: [accessCode]}, async (request) => {
+  if (!await hasAccess(codeIn(request.data), accessCode.value())) return {assistant: "onDevice", voice: "apple", unlocked: false};
   const {assistant, voice} = await loadSettings();
-  return {assistant, voice};
+  return {assistant, voice, unlocked: true};
 });
 
 /** Answers a question about someone's notes, or tidies a spoken note. Nothing sent here is stored or logged. */
 export const assistant = onCall(
-  {enforceAppCheck: true, secrets: [openAIAPIKey], timeoutSeconds: 180, memory: "512MiB"},
+  {enforceAppCheck: true, secrets: [openAIAPIKey, accessCode], timeoutSeconds: 180, memory: "512MiB"},
   async (request, response) => {
     const input = parseRequest(request.data);
+    await requireAccess(request.data, accessCode.value());
     const settings = await loadSettings();
     if (settings.assistant !== "openai") {
       throw new HttpsError("failed-precondition", "Cloud answers are turned off.", {reason: "off"});
@@ -64,8 +72,9 @@ export const assistant = onCall(
  * Lets the app start a spoken conversation. It gets a secret that works for a minute and then talks to OpenAI
  * directly, so audio and notes never pass through here.
  */
-export const voiceSession = onCall({enforceAppCheck: true, secrets: [openAIAPIKey]}, async (request) => {
+export const voiceSession = onCall({enforceAppCheck: true, secrets: [openAIAPIKey, accessCode]}, async (request) => {
   const {today} = parseVoiceRequest(request.data);
+  await requireAccess(request.data, accessCode.value());
   const settings = await loadSettings();
   if (settings.assistant !== "openai" || settings.voice !== "openai") {
     throw new HttpsError("failed-precondition", "Live voice is turned off.", {reason: "off"});

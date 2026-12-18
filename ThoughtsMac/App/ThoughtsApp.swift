@@ -10,7 +10,8 @@ struct ThoughtsApp: App {
     @State private var router: Router
     @State private var capture: CaptureCenter
     @State private var quickThought: QuickThought
-    @State private var settings = AssistantSettings()
+    @State private var settings: AssistantSettings
+    @State private var talk: TalkCenter
     @AppStorage(Self.menuBarKey) private var showsMenuBarIcon = true
 
     init() {
@@ -23,6 +24,24 @@ struct ThoughtsApp: App {
         _router = State(initialValue: router)
         _capture = State(initialValue: CaptureCenter(router: router, context: container.mainContext))
         _quickThought = State(initialValue: QuickThought(context: container.mainContext))
+        let settings = AssistantSettings()
+        _settings = State(initialValue: settings)
+        _talk = State(initialValue: TalkCenter(router: router, context: container.mainContext, settings: settings))
+        Self.savesOnLeaving(container.mainContext)
+    }
+
+    /// SwiftData saves on its own only now and then. Quitting, or switching away, writes everything down
+    /// so nothing typed in the last moments is lost.
+    private static func savesOnLeaving(_ context: ModelContext) {
+        let save: @Sendable (Notification) -> Void = { _ in
+            MainActor.assumeIsolated {
+                if context.hasChanges { try? context.save() }
+                UserDefaults.standard.synchronize()
+            }
+        }
+        for name in [NSApplication.willTerminateNotification, NSApplication.didResignActiveNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main, using: save)
+        }
     }
 
     var body: some Scene {
@@ -31,7 +50,7 @@ struct ThoughtsApp: App {
         }
         .modelContainer(container)
         .defaultSize(width: 1120, height: 760)
-        .commands { AppCommands(router: router, capture: capture, quickThought: quickThought) }
+        .commands { AppCommands(router: router, capture: capture, quickThought: quickThought, talk: talk) }
 
         // Any note can be pulled out into a window of its own.
         WindowGroup("Note", for: UUID.self) { $id in
@@ -60,6 +79,7 @@ struct ThoughtsApp: App {
                 .environment(app.capture)
                 .environment(app.quickThought)
                 .environment(app.settings)
+                .environment(app.talk)
                 .tint(.ink)
         }
     }

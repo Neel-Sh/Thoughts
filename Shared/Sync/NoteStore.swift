@@ -37,7 +37,7 @@ enum NoteStore {
     /// The one switch. See the steps above before changing it.
     static let mode = SyncMode.thisDevice
 
-    static let models: [any PersistentModel.Type] = [Note.self, Attachment.self, ActionItem.self, ChatMessage.self]
+    static let models: [any PersistentModel.Type] = [Note.self, Attachment.self, ActionItem.self, ChatMessage.self, Chat.self]
 
     static func makeContainer(mode: SyncMode = NoteStore.mode, inMemory: Bool = false) throws -> ModelContainer {
         let schema = Schema(models)

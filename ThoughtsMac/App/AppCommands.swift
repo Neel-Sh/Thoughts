@@ -5,6 +5,7 @@ struct AppCommands: Commands {
     let router: Router
     let capture: CaptureCenter
     let quickThought: QuickThought
+    let talk: TalkCenter
     @FocusedValue(\.noteText) private var editor
     @FocusedValue(\.notePage) private var page
     @Environment(\.openWindow) private var openWindow
@@ -15,9 +16,9 @@ struct AppCommands: Commands {
             Button("Quick Thought") { quickThought.show() }.keyboardShortcut("n", modifiers: [.command, .shift])
             Divider()
             Button("Dictate a Thought") { openMain(); capture.dictate() }.keyboardShortcut("d", modifiers: [.command, .shift])
-            Button("Talk with Your Notes") { openMain(); capture.talk() }
+            Button("Talk with Your Notes") { openMain(); talk.open() }.keyboardShortcut("t", modifiers: [.command, .option])
             Divider()
-            Button("Add Files…") { openMain(); capture.isPickingFiles = true }.keyboardShortcut("o", modifiers: [.command, .shift])
+            Button("Add Files or a Folder…") { openMain(); capture.isPickingFiles = true }.keyboardShortcut("o", modifiers: [.command, .shift])
         }
         // "Import from iPhone" scans or photographs a page with a phone nearby.
         ImportFromDevicesCommands()

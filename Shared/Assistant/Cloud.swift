@@ -20,18 +20,31 @@ nonisolated enum Cloud {
     struct Settings: Codable, Equatable, Sendable {
         var assistant: String
         var voice: String
+        /// Whether the access code that was sent along is a working one.
+        var unlocked: Bool?
     }
 
-    private struct Nothing: Encodable {}
+    private static let accessCodeKey = "accessCode"
 
-    static func settings() async throws -> Settings {
-        let function: Callable<Nothing, Settings> = Functions.functions().httpsCallable("aiSettings")
-        return try await function.call(Nothing())
+    /// The code that unlocks OpenAI, once someone has entered one. The backend checks it on every request.
+    static var accessCode: String? {
+        get { UserDefaults.standard.string(forKey: accessCodeKey) }
+        set { UserDefaults.standard.set(newValue, forKey: accessCodeKey) }
+    }
+
+    private struct SettingsRequest: Encodable { var code: String? }
+
+    static func settings(code: String?) async throws -> Settings {
+        let function: Callable<SettingsRequest, Settings> = Functions.functions().httpsCallable("aiSettings")
+        return try await function.call(SettingsRequest(code: code))
     }
 }
 
 nonisolated extension Cloud {
-    private struct VoiceRequest: Encodable { var today: String }
+    private struct VoiceRequest: Encodable {
+        var today: String
+        var code: String?
+    }
 
     private struct VoiceAnswer: Decodable {
         var secret: String
@@ -44,7 +57,7 @@ nonisolated extension Cloud {
         if let stand = voiceStandIn { return RealtimeConnection(URLRequest(url: stand)) }
         #endif
         let function: Callable<VoiceRequest, VoiceAnswer> = Functions.functions().httpsCallable("voiceSession")
-        let answer = try await function.call(VoiceRequest(today: Date.now.formatted(date: .complete, time: .shortened)))
+        let answer = try await function.call(VoiceRequest(today: Date.now.formatted(date: .complete, time: .shortened), code: accessCode))
         var address = URLComponents(string: "wss://api.openai.com/v1/realtime")!
         address.queryItems = [URLQueryItem(name: "model", value: answer.model)]
         var request = URLRequest(url: address.url!)
@@ -64,6 +77,9 @@ private nonisolated final class AppCheckFactory: NSObject, AppCheckProviderFacto
     func createProvider(with app: FirebaseApp) -> (any AppCheckProvider)? {
         #if DEBUG
         AppCheckDebugProvider(app: app)
+        #elseif os(macOS)
+        // App Attest doesn't cover Mac apps. DeviceCheck does.
+        DeviceCheckProvider(app: app)
         #else
         AppAttestProvider(app: app)
         #endif
@@ -89,6 +105,7 @@ nonisolated struct CloudProvider: AssistantProvider {
         }
 
         var kind: String
+        var code = Cloud.accessCode
         var question: String?
         var history: [Turn]?
         var notes: [NoteBody]?
@@ -161,6 +178,7 @@ extension AssistantError {
         case "declined": .declined
         case "too-long": .tooLong
         case "limit": .limitReached
+        case "locked": .locked
         default: .unavailable
         }
     }

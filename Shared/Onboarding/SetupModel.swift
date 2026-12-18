@@ -5,7 +5,14 @@ import Speech
 /// Asks for what the app needs and reports what actually happened.
 @Observable
 final class SetupModel {
-    enum Item: CaseIterable { case microphone, camera, speech }
+    enum Item: CaseIterable {
+        case microphone, camera, speech, calendar, reminders
+
+        /// What the "Let Thoughts listen and look" step turns on.
+        static let listening: [Item] = [.microphone, .camera, .speech]
+        /// What the "plans" step turns on.
+        static let plans: [Item] = [.calendar, .reminders]
+    }
 
     enum State: Equatable {
         case idle, waiting, done
@@ -19,6 +26,8 @@ final class SetupModel {
     private(set) var microphone = State.idle
     private(set) var camera = State.idle
     private(set) var speech = State.idle
+    private(set) var calendar = State.idle
+    private(set) var reminders = State.idle
     private var isRunning = false
 
     func state(of item: Item) -> State {
@@ -26,12 +35,15 @@ final class SetupModel {
         case .microphone: microphone
         case .camera: camera
         case .speech: speech
+        case .calendar: calendar
+        case .reminders: reminders
         }
     }
 
     /// A system permission prompt is up.
-    var isAsking: Bool { microphone == .waiting || camera == .waiting }
-    var canTurnOn: Bool { !isRunning && Item.allCases.contains { [.idle, .failed].contains(state(of: $0)) } }
+    var isAsking: Bool { [microphone, camera, calendar, reminders].contains(.waiting) }
+
+    func canTurnOn(_ items: [Item]) -> Bool { !isRunning && items.contains { [.idle, .failed].contains(state(of: $0)) } }
 
     /// Reads the current state without asking for anything.
     func refresh() async {
@@ -67,9 +79,15 @@ final class SetupModel {
             found = .failed
         }
         if !isRunning { speech = found }
+        calendar = Self.state(of: .calendar)
+        reminders = Self.state(of: .reminders)
     }
 
-    func turnOnAll() async { await run(Item.allCases) }
+    private static func state(of kind: Planner.Kind) -> State {
+        Planner.isAllowed(kind) ? .done : Planner.isDenied(kind) ? .denied : .idle
+    }
+
+    func turnOn(_ items: [Item]) async { await run(items) }
     func turnOn(_ item: Item) async { await run([item]) }
 
     private func run(_ items: [Item]) async {
@@ -97,6 +115,12 @@ final class SetupModel {
             case .speech:
                 // Nothing to transcribe without a microphone.
                 if microphone == .done { await downloadSpeech() }
+            case .calendar:
+                calendar = .waiting
+                calendar = await Planner.requestAccess(to: .calendar) ? .done : .denied
+            case .reminders:
+                reminders = .waiting
+                reminders = await Planner.requestAccess(to: .reminders) ? .done : .denied
             }
         }
     }
@@ -141,6 +165,14 @@ final class SetupModel {
                 try? await Task.sleep(for: .milliseconds(250))
             }
             speech = .done
+        case .calendar:
+            calendar = .waiting
+            try? await Task.sleep(for: .seconds(1))
+            calendar = .done
+        case .reminders:
+            reminders = .waiting
+            try? await Task.sleep(for: .seconds(1))
+            reminders = .done
         }
     }
     #endif

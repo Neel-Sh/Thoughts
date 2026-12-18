@@ -5,6 +5,7 @@ struct TodayScreen: View {
     @Query(sort: \Note.createdAt, order: .reverse) private var notes: [Note]
     @Query(filter: #Predicate<ActionItem> { !$0.isDone }, sort: \ActionItem.createdAt, order: .reverse) private var looseEnds: [ActionItem]
     @Environment(Router.self) private var router
+    @AppStorage(Greeting.nameKey) private var name = ""
 
     var body: some View {
         Group {
@@ -13,9 +14,12 @@ struct TodayScreen: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 36) {
-                        ScreenTitle(
-                            title: Date.now.formatted(.dateTime.weekday(.wide)), subtitle: Date.now.formatted(.dateTime.day().month(.wide))
-                        )
+                        TimelineView(.everyMinute) { context in
+                            ScreenTitle(
+                                title: Greeting.text(name: name, at: context.date),
+                                subtitle: context.date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+                            )
+                        }
                         ResurfacedSection(notes: notes) { router.todayPath.append($0) }
                         LooseEndsSection(items: looseEnds)
                         VStack(alignment: .leading, spacing: 12) {
@@ -118,10 +122,12 @@ private struct LooseEndsSection: View {
 
 private struct EmptyTodayView: View {
     @Environment(CaptureCenter.self) private var capture
+    @AppStorage(Greeting.nameKey) private var name = ""
 
     var body: some View {
         VStack(spacing: 24) {
             VStack(spacing: 6) {
+                Text(Greeting.text(name: name)).font(.title.weight(.bold)).padding(.bottom, 6)
                 Text("Nothing here yet").font(.title3.weight(.semibold))
                 Text("Write a thought, drop in a page or say it out loud. Older notes come back here when they connect to something new.")
                     .font(.body)

@@ -1,15 +1,16 @@
 import SwiftUI
 
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, capture, setup, firstScan, firstThought
+    case welcome, name, capture, setup, plans, firstScan, firstThought
 }
 
-/// Two screens that explain the app, one that sets it up, and two where you use it.
+/// Two screens that explain the app, three that set it up, and two where you use it.
 struct OnboardingView: View {
     let onFinish: () -> Void
 
     /// Kept on disk because the system can restart the app when a permission is changed in Settings.
     @AppStorage(OnboardingGate.stepKey) private var stepIndex = 0
+    @AppStorage(Greeting.nameKey) private var name = ""
     @State private var setup = SetupModel()
     @State private var subject = WelcomeSubject.all[0]
     @State private var isGoingBack = false
@@ -112,7 +113,9 @@ struct OnboardingView: View {
         switch step {
         case .welcome: WelcomeHero(subject: $subject)
         case .capture: CaptureHero()
+        case .name: NameHero(name: $name) { move(by: 1) }
         case .setup: SetupCard(setup: setup)
+        case .plans: SetupCard(setup: setup, items: SetupModel.Item.plans)
         case .firstScan: FirstScanHero(since: startedAt)
         case .firstThought: EmptyView()
         }
@@ -128,15 +131,16 @@ struct OnboardingView: View {
                     .disabled(isPrimaryDisabled)
                     .accessibilityIdentifier("onboarding-primary")
             }
-            if step == .setup {
+            if let items = permissionItems {
+                let canTurnOn = setup.canTurnOn(items)
                 Button("Not now") { move(by: 1) }
                     .font(OnboardingType.button)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(.rect)
-                    .opacity(setup.canTurnOn ? 1 : 0)
-                    .disabled(!setup.canTurnOn)
-                    .accessibilityHidden(!setup.canTurnOn)
+                    .opacity(canTurnOn ? 1 : 0)
+                    .disabled(!canTurnOn)
+                    .accessibilityHidden(!canTurnOn)
             }
         }
         .buttonStyle(.plain)
@@ -169,17 +173,27 @@ struct OnboardingView: View {
     private var primaryTitle: LocalizedStringKey {
         switch step {
         case .welcome: "Get started"
-        case .setup where setup.isAsking: "Waiting for your answer"
-        case .setup where setup.canTurnOn: "Turn on"
+        case .name where name.trimmingCharacters(in: .whitespaces).isEmpty: "Not now"
+        case .setup, .plans:
+            if setup.isAsking { "Waiting for your answer" } else if setup.canTurnOn(permissionItems ?? []) { "Turn on" } else { "Continue" }
         default: "Continue"
         }
     }
 
-    private var isPrimaryDisabled: Bool { step == .setup && setup.isAsking }
+    /// The permissions the current step asks for, if it asks for any.
+    private var permissionItems: [SetupModel.Item]? {
+        switch step {
+        case .setup: SetupModel.Item.listening
+        case .plans: SetupModel.Item.plans
+        default: nil
+        }
+    }
+
+    private var isPrimaryDisabled: Bool { permissionItems != nil && setup.isAsking }
 
     private func primaryAction() {
-        if step == .setup, setup.canTurnOn {
-            Task { await setup.turnOnAll() }
+        if let items = permissionItems, setup.canTurnOn(items) {
+            Task { await setup.turnOn(items) }
         } else {
             move(by: 1)
         }
@@ -274,6 +288,16 @@ private struct OnboardingCopy: View {
             OnboardingText(
                 title: "Say it, scan it or type it.",
                 detail: "Each note gets a color for what it's about, so you can find your way back to it."
+            )
+        case .name:
+            OnboardingText(
+                title: "What should we call you?",
+                detail: "Thoughts says hello when you open it. Your name stays on this device."
+            )
+        case .plans:
+            OnboardingText(
+                title: "Put plans where you'll see them.",
+                detail: "Send a loose end to Reminders or a plan to Calendar, straight from a note."
             )
         case .setup:
             OnboardingText(

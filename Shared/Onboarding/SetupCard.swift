@@ -1,20 +1,41 @@
 import SwiftUI
 
+/// The rows one setup step turns on.
 struct SetupCard: View {
     let setup: SetupModel
+    var items = SetupModel.Item.listening
 
     var body: some View {
         VStack(spacing: 0) {
-            SetupRow(title: "Microphone", detail: "For voice notes and talking", item: .microphone, setup: setup)
-            Divider().padding(.leading, 60)
-            SetupRow(title: "Camera", detail: Self.cameraDetail, item: .camera, setup: setup)
-            Divider().padding(.leading, 60)
-            SetupRow(title: "Speech to text", detail: "Downloads your language", item: .speech, setup: setup)
+            ForEach(items, id: \.self) { item in
+                if item != items.first { Divider().padding(.leading, 60) }
+                SetupRow(title: Self.title(item), detail: Self.detail(item), item: item, setup: setup)
+            }
         }
         .padding(.vertical, 6)
         .background(Color.card, in: .rect(cornerRadius: 28))
         .frame(maxWidth: 420)
-        .sensoryFeedback(.success, trigger: SetupModel.Item.allCases.count { setup.state(of: $0) == .done }) { $1 > $0 }
+        .sensoryFeedback(.success, trigger: items.count { setup.state(of: $0) == .done }) { $1 > $0 }
+    }
+
+    private static func title(_ item: SetupModel.Item) -> LocalizedStringKey {
+        switch item {
+        case .microphone: "Microphone"
+        case .camera: "Camera"
+        case .speech: "Speech to text"
+        case .calendar: "Calendar"
+        case .reminders: "Reminders"
+        }
+    }
+
+    private static func detail(_ item: SetupModel.Item) -> LocalizedStringKey {
+        switch item {
+        case .microphone: "For voice notes and talking"
+        case .camera: cameraDetail
+        case .speech: "Downloads your language"
+        case .calendar: "Adds plans from your notes. Never reads them"
+        case .reminders: "Turns loose ends into reminders"
+        }
     }
 
     #if os(macOS)
@@ -50,12 +71,19 @@ private struct SetupRow: View {
     private static let cameraReady: LocalizedStringKey = "Ready. Scan with your iPhone from the File menu"
     private static let denied: LocalizedStringKey = "Off. Click to allow it in System Settings"
     private static let failed: LocalizedStringKey = "Couldn't download. Click to try again"
-    private static let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!
+    private var settings: URL {
+        let pane = switch item {
+        case .calendar: "Privacy_Calendars"
+        case .reminders: "Privacy_Reminders"
+        default: "Privacy_Microphone"
+        }
+        return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!
+    }
     #else
     private static let cameraReady: LocalizedStringKey = "Ready"
     private static let denied: LocalizedStringKey = "Off. Tap to allow it in Settings"
     private static let failed: LocalizedStringKey = "Couldn't download. Tap to try again"
-    private static let settings = URL(string: UIApplication.openSettingsURLString)!
+    private var settings: URL { URL(string: UIApplication.openSettingsURLString)! }
     #endif
 
     private var isTappable: Bool { [.idle, .denied, .failed].contains(state) }
@@ -85,7 +113,7 @@ private struct SetupRow: View {
 
     private func tap() {
         if state == .denied {
-            openURL(Self.settings)
+            openURL(settings)
         } else {
             Task { await setup.turnOn(item) }
         }

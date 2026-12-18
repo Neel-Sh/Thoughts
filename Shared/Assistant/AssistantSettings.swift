@@ -4,7 +4,8 @@ import Observation
 
 /// Who answers and who speaks. These are set on the backend, not in the app; the app only asks for them.
 ///
-/// The one thing kept here is permission: notes never leave the device until the person has agreed.
+/// Answers come from the device unless someone has entered an access code for OpenAI, which the backend checks.
+/// The other thing kept here is permission: notes never leave the device until the person has agreed.
 @Observable
 final class AssistantSettings {
     private static let cacheKey = "cloudSettings"
@@ -17,6 +18,9 @@ final class AssistantSettings {
     /// Nil until the person has been asked.
     private(set) var allowsCloud: Bool?
 
+    /// Someone has entered a code that worked. The backend has the last word on whether it still does.
+    private(set) var hasAccessCode = Cloud.accessCode != nil
+
     init() {
         Cloud.connect()
         cloud = defaults.data(forKey: Self.cacheKey).flatMap { try? JSONDecoder().decode(Cloud.Settings.self, from: $0) }
@@ -26,15 +30,47 @@ final class AssistantSettings {
     /// Returns false when the backend couldn't be asked.
     @discardableResult
     func refresh() async -> Bool {
-        guard Cloud.isConnected, let latest = try? await Cloud.settings() else { return false }
-        guard latest != cloud else { return true }
-        cloud = latest
-        defaults.set(try? JSONEncoder().encode(latest), forKey: Self.cacheKey)
+        guard Cloud.isConnected, let latest = try? await Cloud.settings(code: Cloud.accessCode) else { return false }
+        keep(latest)
         return true
     }
 
-    /// The backend is set to answer with a cloud model. An unknown value from a newer backend means no.
-    var offersCloud: Bool { Cloud.isConnected && cloud?.assistant == "openai" }
+    private func keep(_ latest: Cloud.Settings?) {
+        guard latest != cloud else { return }
+        cloud = latest
+        defaults.set(latest.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.cacheKey)
+    }
+
+    // MARK: Access code
+
+    enum UnlockResult { case unlocked, wrongCode, unreachable }
+
+    /// False in a build without a backend, where there is nothing to unlock.
+    var canUnlock: Bool { Cloud.isConnected }
+
+    /// Asks the backend whether a code is a working one, and keeps it if so.
+    /// Entering a code is also the yes to sending notes out, which the screen that asks for it explains.
+    func unlock(with entry: String) async -> UnlockResult {
+        let code = entry.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard Cloud.isConnected, let latest = try? await Cloud.settings(code: code) else { return .unreachable }
+        guard latest.unlocked == true else { return .wrongCode }
+        Cloud.accessCode = code
+        hasAccessCode = true
+        keep(latest)
+        setAllowsCloud(true)
+        return .unlocked
+    }
+
+    /// Back to answering on the device.
+    func removeAccessCode() {
+        Cloud.accessCode = nil
+        hasAccessCode = false
+        keep(nil)
+    }
+
+    /// The backend is set to answer with a cloud model and this person's code unlocks it.
+    /// An unknown value from a newer backend means no.
+    var offersCloud: Bool { Cloud.isConnected && hasAccessCode && cloud?.assistant == "openai" }
 
     var needsPermission: Bool { offersCloud && allowsCloud == nil }
 

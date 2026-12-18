@@ -38,7 +38,13 @@ struct NotesScreen: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { ThemeFilterMenu(theme: $theme) }
         }
-        .onChange(of: router.searchRequests) { isSearching = true }
+        .onChange(of: router.searchRequests) {
+            isSearching = true
+            if let words = router.pendingSearch {
+                searchText = words
+                router.pendingSearch = nil
+            }
+        }
     }
 }
 

@@ -25,7 +25,7 @@ nonisolated struct AssistantRequest: Sendable {
 }
 
 nonisolated enum AssistantError: LocalizedError {
-    case busy, declined, tooLong, limitReached, offline, unavailable
+    case busy, declined, tooLong, limitReached, locked, offline, unavailable
 
     var errorDescription: String? {
         switch self {
@@ -33,6 +33,7 @@ nonisolated enum AssistantError: LocalizedError {
         case .declined: String(localized: "OpenAI couldn't answer that one. Try asking another way.")
         case .tooLong: String(localized: "The matching notes are too long to send together. Try a narrower question.")
         case .limitReached: String(localized: "Today's limit for OpenAI has been reached. Try again tomorrow, or switch to on-device answers in Settings.")
+        case .locked: String(localized: "Your access code for OpenAI no longer works. Enter a new one in Settings, or remove it to answer on this device.")
         case .offline: String(localized: "You're offline. Connect to the internet, or switch to on-device answers in Settings.")
         case .unavailable: String(localized: "Something went wrong while answering. Try again in a moment.")
         }

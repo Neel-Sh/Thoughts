@@ -4,7 +4,9 @@ import SwiftUI
 struct SettingsView: View {
     var body: some View {
         Form {
+            NameSection()
             QuickThoughtSection()
+            AccessCodeSection()
             CloudAnswersSection()
             VoiceSection()
             SetupAgainSection()
@@ -16,6 +18,18 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct NameSection: View {
+    @AppStorage(Greeting.nameKey) private var name = ""
+
+    var body: some View {
+        Section {
+            TextField("Your name", text: $name, prompt: Text("Optional"))
+        } footer: {
+            Text("Used to say hello on Today. It stays on this Mac.")
+        }
     }
 }
 

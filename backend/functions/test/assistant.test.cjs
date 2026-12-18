@@ -5,6 +5,7 @@ const OpenAI = require("openai").default;
 const {errorCode, publicError, streamReply} = require("../lib/openai.js");
 const {makePrompt} = require("../lib/prompts.js");
 const {parseRequest} = require("../lib/request.js");
+const {codeIn, matches, normalizeCode} = require("../lib/access.js");
 const {defaults, parseSettings} = require("../lib/settings.js");
 
 const ask = {
@@ -137,4 +138,19 @@ test("a voice request needs a date", () => {
   for (const data of [null, {}, {today: ""}, {today: "x".repeat(101)}]) {
     assert.throws(() => parseVoiceRequest(data), {code: "invalid-argument"});
   }
+});
+
+test("access codes are tidied, and anything that couldn't be one is refused", () => {
+  assert.equal(normalizeCode("  k7qm-2xrd-9pht\n"), "K7QM-2XRD-9PHT");
+  assert.equal(codeIn({kind: "tidy", code: "K7QM-2XRD-9PHT"}), "K7QM-2XRD-9PHT");
+  for (const bad of [undefined, null, 7, "", "short", "has space in it", "../settings/ai", "A".repeat(41), "-STARTSWITHDASH"]) {
+    assert.equal(normalizeCode(bad), undefined);
+  }
+  assert.equal(codeIn("K7QM-2XRD-9PHT"), undefined);
+});
+
+test("the master code opens the door, and a missing one opens nothing", () => {
+  assert.equal(matches("K7QM-2XRD-9PHT-W4NB", " k7qm-2xrd-9pht-w4nb "), true);
+  assert.equal(matches("K7QM-2XRD-9PHT-W4NA", "K7QM-2XRD-9PHT-W4NB"), false);
+  for (const unset of [undefined, "", "short"]) assert.equal(matches("K7QM-2XRD-9PHT-W4NB", unset), false);
 });

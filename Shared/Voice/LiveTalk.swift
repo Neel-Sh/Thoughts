@@ -11,6 +11,8 @@ import SwiftData
 final class LiveTalk {
     private(set) var phase: VoiceSession.Phase = .preparing
     private(set) var actions: [NoteAction] = []
+    /// What has been said so far, oldest first.
+    private(set) var lines: [VoiceSession.Line] = []
     /// A note the voice wants to delete, waiting for a tap.
     private(set) var noteToDelete: Note?
     /// Set once the person has said goodbye and the farewell has been spoken.
@@ -240,6 +242,9 @@ final class LiveTalk {
 
     private func record(_ text: String, isFromUser: Bool, at date: Date) {
         turns.append((date, AssistantTurn(isFromUser: isFromUser, text: text)))
+        // What someone said can arrive after the reply to it has begun.
+        let index = lines.lastIndex { $0.date <= date }.map { $0 + 1 } ?? 0
+        lines.insert(VoiceSession.Line(isFromUser: isFromUser, text: text, date: date), at: index)
         let message = ChatMessage(
             isFromUser: isFromUser, text: text, noteIDs: isFromUser ? [] : tools.takeUsedNotes(),
             providerName: isFromUser ? nil : "OpenAI"

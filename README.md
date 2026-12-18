@@ -42,6 +42,25 @@ firebase functions:secrets:set OPENAI_API_KEY
 firebase deploy --only functions,firestore:rules
 ```
 
+### Who can use OpenAI
+
+Out of the box both apps answer on the device with Apple Intelligence. OpenAI is unlocked per person with an
+access code, which the backend checks on every request, so building the app from this repo doesn't unlock it.
+
+- The master code is the Firebase secret `ACCESS_CODE`. Set it once before deploying, and again (then
+  redeploy) to change it: `firebase functions:secrets:set ACCESS_CODE`. Use 8 to 40 letters, digits and dashes.
+- Send it to whoever should have OpenAI. They paste it under Settings → Unlock OpenAI.
+- To give one person a code you can take back on its own, run `npm run new-code -- "Sam"` in
+  `backend/functions` (or add a document by hand to the `accessCodes` collection in Firestore, with the code
+  as its ID). Delete the document, or set its `enabled` field to `false`, to revoke it.
+
+### App Check
+
+Every backend call must come from a genuine build. Debug builds print an App Check debug token to the Xcode
+console on first launch; register it in the Firebase console under App Check → Apps → Manage debug tokens.
+The iOS and Mac apps share one Firebase app (same bundle ID), and each Mac or simulator has its own token.
+Release builds use App Attest on iOS and DeviceCheck on macOS, both set up on the same App Check page.
+
 ## Releasing (macOS)
 
 The Mac app is signed with Developer ID, uses the hardened runtime and app sandbox, and is notarized

@@ -154,11 +154,35 @@ final class ChatMessage {
     var noteIDs: [UUID] = []
     /// Which assistant answered, for the caption under a reply.
     var providerName: String?
+    /// The conversation it belongs to. Nil until a chat screen files it.
+    var chatID: UUID?
 
     init(isFromUser: Bool, text: String, noteIDs: [UUID] = [], providerName: String? = nil) {
         self.isFromUser = isFromUser
         self.text = text
         self.noteIDs = noteIDs
         self.providerName = providerName
+    }
+}
+
+/// One conversation in Ask. Its messages point back to it by `ChatMessage.chatID`.
+@Model
+final class Chat {
+    var id: UUID = UUID()
+    var title: String = ""
+    var createdAt: Date = Date.now
+    /// Moves to the top of the sidebar whenever something is said.
+    var updatedAt: Date = Date.now
+    var isPinned: Bool = false
+
+    init(title: String) {
+        self.title = title
+    }
+
+    /// The first question, short enough for one line of the sidebar.
+    static func title(for question: String) -> String {
+        let line = question.split(whereSeparator: \.isNewline).first.map(String.init) ?? question
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        return trimmed.count > 48 ? String(trimmed.prefix(47)) + "…" : trimmed
     }
 }

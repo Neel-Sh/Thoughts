@@ -73,6 +73,8 @@ private struct NoteMenu: ViewModifier {
             Button("Ask About This Note", systemImage: "text.bubble") { router.ask(about: note) }
             Button("Copy as Markdown", systemImage: "doc.on.doc") { NoteExport.copy(note) }
             Divider()
+            PlanMenuItems(title: note.planTitle, details: note.body)
+            Divider()
             Button("Delete…", systemImage: "trash", role: .destructive) { router.noteToDelete = note }
         }
     }

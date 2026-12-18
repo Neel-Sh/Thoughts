@@ -103,6 +103,7 @@ struct ActionItemRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(item.isDone ? .isSelected : [])
+        .contextMenu { PlanMenuItems(title: item.text, details: item.note?.body) }
     }
 }
 

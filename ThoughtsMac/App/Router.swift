@@ -5,7 +5,7 @@ import SwiftUI
 @Observable
 final class Router {
     enum Destination: String, CaseIterable, Identifiable {
-        case today, notes, timeline, ask
+        case today, notes, timeline, ask, talk
 
         var id: String { rawValue }
 
@@ -15,6 +15,7 @@ final class Router {
             case .notes: "Notes"
             case .timeline: "Timeline"
             case .ask: "Ask"
+            case .talk: "Talk"
             }
         }
 
@@ -24,6 +25,7 @@ final class Router {
             case .notes: "text.page"
             case .timeline: "clock"
             case .ask: "text.bubble"
+            case .talk: "waveform"
             }
         }
     }
@@ -45,16 +47,34 @@ final class Router {
     var isFocusMode = false
     /// Goes up each time someone asks to search, so the field takes the cursor.
     var searchRequests = 0
+    /// Words to put in the search field when it opens, such as a topic picked in the sidebar.
+    var pendingSearch: String?
+    /// The topic picked in the sidebar, while Notes shows it.
+    var topic: String?
+    /// The conversation open in Ask. Nil is a new, empty one.
+    var chatID: UUID?
 
     func show(_ destination: Destination) {
         self.destination = destination
+        topic = nil
+    }
+
+    func openChat(_ id: UUID?) {
+        chatID = id
+        askPath = []
+        show(.ask)
+    }
+
+    func show(topic: String) {
+        search(for: topic)
+        self.topic = topic
     }
 
     /// Opens a note in Notes, where it can be edited beside the others.
     func open(_ note: Note, focus: Bool = false) {
         if focus { noteToFocus = note.id }
         selectedNoteID = note.id
-        destination = .notes
+        show(.notes)
     }
 
     func ask(about note: Note) {
@@ -63,9 +83,10 @@ final class Router {
         destination = .ask
     }
 
-    func search() {
+    func search(for text: String? = nil) {
         isFocusMode = false
-        destination = .notes
+        show(.notes)
+        pendingSearch = text
         searchRequests += 1
     }
 

@@ -68,7 +68,7 @@ struct VoiceModeView: View {
         let session = session ?? VoiceSession(context: context, settings: settings)
         self.session = session
         // Asked again here in case the app was opened offline. Someone who said no keeps the voice on the phone.
-        if mode == .talk, session.live == nil, !settings.usesLiveVoice, settings.allowsCloud != false {
+        if mode == .talk, session.live == nil, !settings.usesLiveVoice, settings.hasAccessCode, settings.allowsCloud != false {
             session.prepareToTalk()
             let isReached = await settings.refresh()
             guard !Task.isCancelled else { return }

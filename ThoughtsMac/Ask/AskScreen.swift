@@ -3,16 +3,20 @@ import SwiftUI
 
 /// Chat with your notes.
 struct AskScreen: View {
-    @Query(sort: \ChatMessage.createdAt) private var messages: [ChatMessage]
+    @Query(sort: \ChatMessage.createdAt) private var allMessages: [ChatMessage]
+    @Query(sort: \Chat.updatedAt, order: .reverse) private var chats: [Chat]
     @Query private var notes: [Note]
     @Environment(\.modelContext) private var context
     @Environment(AssistantSettings.self) private var settings
     @Environment(Router.self) private var router
     @State private var model = AskModel()
-    @State private var isConfirmingClear = false
     /// A question waiting for the person to decide where it may be answered.
     @State private var heldQuestion: String?
     @State private var isAskingPermission = false
+
+    /// Only the open conversation.
+    private var messages: [ChatMessage] { allMessages.filter { $0.chatID == router.chatID && router.chatID != nil } }
+    private var chat: Chat? { chats.first { $0.id == router.chatID } }
 
     var body: some View {
         MessageList(messages: messages, model: model, notes: notes, onAsk: ask, onRetry: retry)
@@ -22,19 +26,24 @@ struct AskScreen: View {
             .toolbar(removing: .title)
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             .toolbar {
-                if !messages.isEmpty {
+                if let chat {
                     ToolbarItem(placement: .primaryAction) {
-                        Button("New chat", systemImage: "arrow.counterclockwise") { isConfirmingClear = true }
-                            .help("Start a new chat")
-                            .confirmationDialog("Start a new chat?", isPresented: $isConfirmingClear, titleVisibility: .visible) {
-                                Button("Clear this chat", role: .destructive, action: clear)
-                            } message: { Text("This chat will be deleted. Your notes stay.") }
+                        Button(chat.isPinned ? "Unpin Chat" : "Pin Chat", systemImage: chat.isPinned ? "pin.slash" : "pin") {
+                            withAnimation(.snappy) { chat.isPinned.toggle() }
+                        }
+                        .help(chat.isPinned ? "Take this chat out of the sidebar's pinned list" : "Keep this chat at the top of the sidebar")
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("New Chat", systemImage: "square.and.pencil") { newChat() }
+                            .help("Start a new chat. This one stays in the sidebar")
                     }
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 Composer(isAnswering: model.isAnswering, onSend: ask, onStop: model.stop)
             }
+            // Replies, and anything said in voice mode, join the open conversation.
+            .onChange(of: allMessages.count, initial: true) { fileLooseMessages() }
             .cloudPermission(isPresented: $isAskingPermission) {
                 if let heldQuestion { send(heldQuestion) }
                 heldQuestion = nil
@@ -54,7 +63,11 @@ struct AskScreen: View {
         let focus = router.focusedNote
         router.focusedNote = nil
         let history = messages.map { AssistantTurn(isFromUser: $0.isFromUser, text: $0.text) }
-        context.insert(ChatMessage(isFromUser: true, text: question))
+        let chat = chat ?? startChat(titled: question)
+        chat.updatedAt = .now
+        let message = ChatMessage(isFromUser: true, text: question)
+        message.chatID = chat.id
+        context.insert(message)
         model.ask(question, about: focus, history: history, notes: notes, settings: settings, context: context)
     }
 
@@ -65,10 +78,26 @@ struct AskScreen: View {
         model.ask(last.text, about: model.focus, history: history, notes: notes, settings: settings, context: context)
     }
 
-    private func clear() {
+    private func newChat() {
         model.stop()
         model.problem = nil
-        for message in messages { context.delete(message) }
+        router.chatID = nil
+    }
+
+    private func startChat(titled question: String) -> Chat {
+        let chat = Chat(title: Chat.title(for: question))
+        context.insert(chat)
+        router.chatID = chat.id
+        return chat
+    }
+
+    private func fileLooseMessages() {
+        let loose = allMessages.filter { $0.chatID == nil }
+        guard !loose.isEmpty else { return }
+        let chat = chat ?? startChat(titled: loose.first { $0.isFromUser }?.text ?? String(localized: "Chat"))
+        for message in loose { message.chatID = chat.id }
+        chat.updatedAt = .now
+        try? context.save()
     }
 }
 
@@ -235,7 +264,7 @@ private struct Composer: View {
     let isAnswering: Bool
     let onSend: (String) -> Void
     let onStop: () -> Void
-    @Environment(CaptureCenter.self) private var capture
+    @Environment(TalkCenter.self) private var talk
     @Environment(Router.self) private var router
     @State private var text = ""
     @FocusState private var isFocused: Bool
@@ -260,7 +289,7 @@ private struct Composer: View {
                         .frame(minHeight: 42)
                         .glassEffect(.regular, in: .rect(cornerRadius: 21))
                     ComposerButton(isAnswering: isAnswering, canSend: !question.isEmpty, onSend: send, onStop: onStop) {
-                        capture.voice = .talk
+                        talk.open()
                     }
                 }
             }
