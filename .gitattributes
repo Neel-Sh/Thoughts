@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.pbxproj merge=union
+*.png binary
+*.jpg binary
+*.metal text diff=cpp

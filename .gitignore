@@ -1,0 +1,54 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Xcode
+xcuserdata/
+DerivedData/
+build/
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcarchive
+.swiftpm/
+.build/
+
+# Signing & notarization (never commit)
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.p8
+AuthKey_*.p8
+ExportOptions*.plist
+notarytool-*.json
+
+# Firebase client config: copy config/GoogleService-Info.example.plist
+# into Shared/GoogleService-Info.plist and fill in your own values.
+Shared/GoogleService-Info.plist
+GoogleService-Info.plist
+
+# Firebase / Node backend
+node_modules/
+backend/functions/lib/
+.firebase/
+*.log
+firebase-debug.*.log
+backend/functions/.secret.local
+.runtimeconfig.json
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Editors
+.vscode/
+.idea/
+*.swp

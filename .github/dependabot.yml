@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /backend/functions
+    schedule: { interval: weekly }
+    groups:
+      firebase: { patterns: ["firebase*"] }
+  - package-ecosystem: swift
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
