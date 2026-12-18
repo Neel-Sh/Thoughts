@@ -51,3 +51,7 @@ out of the repo — they are git-ignored.
 ## Security
 
 See [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)
