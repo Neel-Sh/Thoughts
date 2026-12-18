@@ -2,13 +2,15 @@
   "name": "thoughts-functions",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "main": "lib/index.js",
   "engines": {
     "node": "22"
   },
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && node --test test/*.test.cjs"
+    "test": "npm run build && node --test test/*.test.cjs",
+    "new-code": "node scripts/new-code.mjs"
   },
   "dependencies": {
     "firebase-admin": "^14.7.0",
