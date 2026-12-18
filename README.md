@@ -3,6 +3,20 @@
 A note-taking app for iPhone, iPad and Mac that captures thoughts by typing, voice, camera or web page,
 organises them on-device, and lets you ask questions about everything you've written.
 
+## Download for Mac
+
+<p>
+  <a href="https://github.com/Neel-Sh/Thoughts/releases/latest/download/Thoughts.dmg">
+    <img src="https://img.shields.io/badge/Download_for_Mac-Thoughts.dmg-18191d?style=for-the-badge&logo=apple&logoColor=white" alt="Download Thoughts for Mac" height="44">
+  </a>
+</p>
+
+Requires Apple silicon and macOS 27.0.1 or later.
+
+Open [Thoughts.dmg](https://github.com/Neel-Sh/Thoughts/releases/latest/download/Thoughts.dmg) and drag **Thoughts** into **Applications**.
+
+Thoughts is signed with Developer ID and notarized by Apple. [Release notes](https://github.com/Neel-Sh/Thoughts/releases)
+
 ## Repository layout
 
 | Path | What |
